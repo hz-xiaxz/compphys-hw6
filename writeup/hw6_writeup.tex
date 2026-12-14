@@ -1,0 +1,361 @@
+\documentclass[11pt]{article}
+\usepackage[margin=1in]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage{amsmath,amssymb}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{caption}
+\usepackage{microtype}
+\usepackage[hidelinks]{hyperref}
+\captionsetup{font=small,labelfont=bf,width=0.95\textwidth}
+\graphicspath{{../figs/}}
+\renewcommand{\topfraction}{0.95}
+\renewcommand{\bottomfraction}{0.6}
+\renewcommand{\textfraction}{0.05}
+\renewcommand{\floatpagefraction}{0.85}
+
+\newcommand{\sci}[2]{$#1\times10^{#2}$}
+\newcommand{\code}[1]{\texttt{#1}}
+
+\title{Computational Physics, Homework 6:\\
+Monte Carlo fitting, dimer covering, and random-walk spectra}
+\author{Xuanzhe Xia \\ \texttt{xx2720@nyu.edu}}
+\date{December 14, 2026}
+
+\begin{document}
+\maketitle
+
+\section*{Summary}
+
+In the first part I fitted the 12 COSMOS stellar mass-function measurements from
+Homework 2 with a Schechter function. Four Metropolis chains give a joint
+posterior concentrated around the Homework 2 gradient-descent solution. The fit
+has $\chi^2=2.91$ for 9 degrees of freedom, and the posterior intervals
+from the chains agree with a separate grid integration to within 0.0015
+in the fitted parameters.
+
+In the second part (Newman, Exercise~10.11) I covered a $50\times50$ square
+lattice with dimers using simulated annealing. As the temperature falls,
+dimers can still fill neighbouring empty cells, but removing one becomes
+unlikely. Increasing the cooling time from $10^4$ to $10^6$ proposals
+raises the mean coverage from 91.82\% to 96.30\%. The best run places 1,210
+dimers, leaving 80 cells empty.
+
+In the third part I generated 10,000 Gaussian numbers with a linear
+congruential generator and the Box--Muller transform, then added them
+one at a time to make a random walk. The increments have a nearly flat
+power spectrum. The walk accumulates the low-frequency fluctuations,
+so its power rises as $k^{-2}$ at small $k$. The measured log--log slopes
+are $-0.087$ for the increments and $-2.093$ for the walk.
+
+\section*{Methods}
+
+\subsection*{Problem 1: MCMC fit to the stellar mass function}
+
+\paragraph{Model and likelihood.} I used the same form of the Schechter
+function as in Homework 2. Writing $x=M_{\rm gal}/M^*$, the density per dex is
+\begin{equation}
+ n(M_{\rm gal})=\ln(10)\,\phi^*x^{\alpha+1}e^{-x},
+ \qquad
+ \chi^2=\sum_{i=1}^{12}\left[\frac{n_i-n(M_i)}{\sigma_i}\right]^2.
+\end{equation}
+The three coordinates in the fit are
+$\boldsymbol p=(\log_{10}\phi^*,\log_{10}M^*,\alpha)$.
+I treated the quoted COSMOS errors as independent Gaussians and used
+uniform priors over $[-8,0]$, $[9,13]$, and $[-3,1]$ in these coordinates.
+The posterior within the prior box is proportional to $e^{-\chi^2/2}$.
+
+\paragraph{Metropolis steps.} I started four independent chains at
+dispersed points around the Homework 2 minimum. At each step I added a
+Gaussian displacement to the current parameters. The covariance of this
+displacement is $(2.38/\sqrt{3})^2(2H^{-1})$, where $H$ is the numerical
+Hessian of $\chi^2$ at the old minimum. The curvature sets the scale and
+orientation of the steps through the narrow likelihood ridge. The proposal
+is symmetric, so a candidate inside the prior box is accepted with
+probability $\min[1,\exp(-\Delta\chi^2/2)]$. Each chain discards the first
+3,000 steps and keeps the following 20,000.
+
+\subsection*{Problem 2: dimer covering (Newman, Exercise~10.11)}
+
+I started with an empty $50\times50$ lattice with open boundaries and
+chose uniformly among its 4,900 horizontal and vertical bonds. Each site
+stores either its partner's index or an empty marker. When both sites
+are empty I put a dimer on the bond and when the bond already holds a
+dimer I try to remove it. The energy is $E=-N_{\rm dimer}$, so these moves
+have $\Delta E=-1$ and $+1$, respectively. Insertion is always accepted,
+and removal is accepted with probability $e^{-1/T}$. A bond with an
+occupied site paired elsewhere leaves the configuration unchanged
+\cite{newman}.
+
+The temperature after $t$ proposals is $T(t)=2e^{-t/\tau}$. I stopped
+each run at the first step with $T\le0.04$, where the removal probability
+is at most $e^{-25}\simeq1.4\times10^{-11}$. I used the same 20 seeds at
+each of five $\tau$ values, from $10^4$ to $10^6$. An even row can be
+tiled entirely with horizontal dimers, so the ground-state count for
+this lattice is 1,250. Coverage is the fraction $N_{\rm dimer}/1250$.
+
+\subsection*{Problem 3: Gaussian noise and a random walk}
+
+\paragraph{(a, b) Random numbers.} I iterated
+$s_{i+1}=(as_i+c)\bmod m$ and returned $u_i=s_i/m$.
+The Numerical Recipes constants are $a=1{,}664{,}525$,
+$c=1{,}013{,}904{,}223$, $m=2^{32}$ \cite{lcg}, and I used $s_0=603$.
+For each pair $(u,v)$ I made two standard Gaussian values by
+Box--Muller, $r\cos\theta$ and $r\sin\theta$, with
+$r=\sqrt{-2\ln(1-u)}$ and $\theta=2\pi v$.
+Using $1-u$ keeps the argument of the logarithm positive for every
+output of the generator.
+
+\paragraph{(c--e) Discrete Fourier transform.} I used the real DFT from
+Homework 3 and the same unnormalised power $P_k=|c_k|^2$.
+For independent unit-variance samples the cross terms average to zero,
+so $\mathbb E[P_k]=N$. To form the walk I set $x_0=0$ and then
+$x_i=x_{i-1}+z_i$ for the same $N=10{,}000$ Gaussian samples $z_i$.
+I transformed the positions $x_1,\ldots,x_N$. The cyclic first
+difference wraps the last position back to the first, so the first
+difference there is $z_1-x_N$. Consequently,
+\begin{equation}
+ (1-e^{-2\pi i k/N})c^{(x)}_k=c^{(z)}_k-x_N,\qquad
+ \mathbb E[P_k^{(x)}]=\frac{2N}{4\sin^2(\pi k/N)}\quad(k\ne0).
+ \label{eq:walk-spectrum}
+\end{equation}
+Here $x_N$ is the zero mode of the increments and is uncorrelated with
+their nonzero modes. At $k\ll N$ the sine is approximately $\pi k/N$,
+giving the $k^{-2}$ law. Near Nyquist the small-angle approximation
+loses accuracy.
+
+\section*{Results}
+
+\subsection*{Problem 1: posterior and convergence}
+
+Figure~\ref{fig:corner} shows a narrow, tilted posterior in each
+two-parameter projection. For example, raising $M^*$ moves the
+exponential cutoff to larger masses. The fit compensates by lowering
+$\phi^*$, producing the negative tilt in that projection. All three
+gradient-descent estimates fall inside their marginal 68\% posterior
+intervals (Table~\ref{tab:posterior}). The gradient-descent curve and
+the pointwise median of the posterior fitted curves are almost
+superposed in Fig.~\ref{fig:fit}. The old fit gives $\chi^2=2.9081$ for
+9 degrees of freedom.
+
+\begin{table}[!htbp]
+\centering
+\small
+\begin{tabular}{lrrrr}
+\toprule
+Parameter & HW2 gradient descent & 16th pct. & Median & 84th pct.\\
+\midrule
+$\log_{10}\phi^*$ & $-2.56822$ & $-2.63167$ & $-2.56764$ & $-2.50547$\\
+$\log_{10}M^*$ & $10.97623$ & $10.92797$ & $10.97271$ & $11.01538$\\
+$\alpha$ & $-1.00939$ & $-1.06795$ & $-1.00739$ & $-0.94291$\\
+\bottomrule
+\end{tabular}
+\caption{Homework 2 gradient-descent estimates and marginal posterior percentiles.}
+\label{tab:posterior}
+\end{table}
+
+\begin{figure}[!htbp]
+\centering
+\begin{minipage}[t]{0.54\textwidth}
+\captionsetup{width=0.95\linewidth}
+\centering
+\includegraphics[width=\linewidth]{problem1_corner.png}
+\caption{Marginal posteriors and pairwise densities. Red lines and
+crosses mark the Homework 2 gradient-descent solution.}
+\label{fig:corner}
+\end{minipage}\hfill
+\begin{minipage}[t]{0.43\textwidth}
+\captionsetup{width=0.95\linewidth}
+\centering
+\includegraphics[width=\linewidth]{problem1_fit.png}
+\caption{Stellar mass function with measurement errors and the
+central 68\% interval of model densities.}
+\label{fig:fit}
+\end{minipage}
+\end{figure}
+
+\paragraph{Check against quadrature.} I integrated the same posterior on
+a $201^3$ grid centred on the gradient-descent solution, with half-widths
+$(0.55,0.45,0.55)$. The nine marginal percentiles agree with the chain
+estimates to within 0.0015 in the fitting coordinates. The grid check
+also supports the posterior estimates from the chains.
+
+\clearpage
+
+\subsubsection*{Convergence of the Metropolis chains}
+
+I chose four dispersed starts with offsets of $\pm4$ in the Cholesky
+coordinates of the local covariance, and gave each chain its own
+random-number stream. The acceptance fractions after discarding
+3,000 steps per chain were 0.333, 0.324, 0.319 and 0.319.
+
+\paragraph{Split \texorpdfstring{$\widehat R$}{R-hat}.} I split the 20,000 retained draws per chain in half to check for drift,
+ranked the pooled draws and converted the ranks to normal scores.
+For the resulting eight sequences of length $n=10{,}000$, I used
+$\widehat R=\sqrt{[(n-1)W/n+B/n]/W}$, where $W$ is the average
+within-sequence variance and $B$ is $n$ times the variance of the
+sequence means. I repeated this on distances from the pooled median
+to detect differences in spread and kept the larger statistic \cite{vehtari}.
+
+\begin{center}\captionsetup{hypcap=false}
+\small
+\begin{tabular}{lrrrrr}
+\toprule
+Variable & Rank $\widehat R$ & Folded $\widehat R$ & Max $\widehat R$ & Bulk ESS & Tail ESS\\
+\midrule
+$\log_{10}\phi^*$ & 1.000430 & 1.000493 & 1.000493 & 7,911 & 10,251\\
+$\log_{10}M^*$    & 1.000431 & 1.000151 & 1.000431 & 7,854 & 10,603\\
+$\alpha$          & 1.000857 & 1.000734 & 1.000857 & 7,765 & 10,681\\
+Log posterior    & 1.000746 & 1.000167 & 1.000746 & 5,907 & 7,752\\
+\bottomrule
+\end{tabular}
+\captionof{table}{Convergence diagnostics from the same 80,000 retained draws used
+for the posterior plots and intervals.}
+\label{tab:convergence}
+\end{center}
+
+\paragraph{Effective sample size.} I estimated the autocorrelations of the
+split chains and summed the initial positive lag pairs, enforcing a
+nonincreasing sequence before summing. Dividing the total draw count by
+the resulting integrated autocorrelation time gives the ESS. Bulk ESS
+uses the normal scores and tail ESS is the smaller of the estimates from
+the indicators at the pooled 5th and 95th percentiles \cite{vehtari}.
+The largest $\widehat R$ is 1.000857 (below 1.01). The smallest bulk
+and tail ESS values are 5,907 and 7,752, both above 400
+(Table~\ref{tab:convergence}). After warm-up the traces occupy the same
+bands, and the rank histograms fluctuate around the equal-share line
+without any chain consistently taking the lowest or highest ranks
+(Fig.~\ref{fig:traces}).
+
+\begin{center}\captionsetup{hypcap=false}
+\includegraphics[width=0.73\textwidth]{problem1_traces.png}
+\captionof{figure}{Left: four Metropolis traces, with the discarded warm-up
+shaded. Right: pooled rank histograms, formed separately for each
+parameter from the retained draws. Each chain should contribute about
+one quarter of the draws in each bin. The dashed line marks this share.}
+\label{fig:traces}
+\end{center}
+
+\clearpage
+\subsection*{Problem 2: dimer coverage versus cooling time}
+
+The first lattice in Fig.~\ref{fig:dimers} has 873 dimers and
+754 empty sites after $10^4$ proposals. The empty regions shrink
+to 108 sites at the end of this run, when it has 1,196 dimers.
+The remaining vacancies are mostly isolated. Filling an isolated
+vacancy takes a rearrangement, which first requires a dimer to
+come off. A faster cooling schedule cuts short the period when these
+removals are appreciable.
+
+\paragraph{Dependence on cooling time.} In Table~\ref{tab:cooling},
+increasing $\tau$ from $10^4$ to $10^6$ yields 56 more dimers on average,
+a gain of 4.48 percentage points in coverage for 100 times as many
+proposals. The best of the 100 runs reached 96.8\% coverage, leaving
+80 vacancies. I checked that each occupied site had a reciprocal
+partner one lattice spacing away in all 100 final configurations.
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=0.96\textwidth]{problem2_dimers.png}
+\caption{Early and final states from seed 602 with $\tau=10^6$. Blue and
+purple mark horizontal and vertical dimers. Pale cells are empty.}
+\label{fig:dimers}
+\end{figure}
+
+\begin{table}[!htbp]
+\centering
+\small
+\begin{tabular}{rrrrrr}
+\toprule
+$\tau$ & Proposals & Mean count & SD & Range & Mean coverage\\
+\midrule
+$10{,}000$ & $39{,}121$ & 1147.70 & 5.19 & 1137--1156 & 91.82\%\\
+$30{,}000$ & $117{,}361$ & 1163.20 & 5.06 & 1154--1171 & 93.06\%\\
+$100{,}000$ & $391{,}203$ & 1177.30 & 5.95 & 1166--1186 & 94.18\%\\
+$300{,}000$ & $1{,}173{,}607$ & 1190.10 & 4.55 & 1181--1197 & 95.21\%\\
+$1{,}000{,}000$ & $3{,}912{,}024$ & 1203.70 & 3.80 & 1194--1210 & 96.30\%\\
+\bottomrule
+\end{tabular}
+\caption{Final dimer counts and occupied fractions over 20 runs per cooling
+schedule. SD is the sample standard deviation.}
+\label{tab:cooling}
+\end{table}
+
+\clearpage
+\subsection*{Problem 3: Gaussian samples and spectral slopes}
+
+The histogram in Fig.~\ref{fig:walk} follows the unit Gaussian through
+the centre and into the tails. The sample mean is $-0.00517$ and the
+sample standard deviation is $0.99681$. There are 28 values beyond
+$|z|=3$, compared with 27 expected in 10,000 draws. The walk in the
+right panel ends at $-51.71$. For independent unit-variance steps the
+standard deviation of the endpoint is $\sqrt{N}=100$, so the final
+displacement is about half of this scale.
+
+The individual Fourier powers scatter widely, so I averaged power
+in logarithmic bins before taking logarithms. I omitted DC and Nyquist
+and fitted the 14 bins over $8\leq k<500$ to stay in the low-frequency
+range of Eq.~\eqref{eq:walk-spectrum}. The slopes are $-0.087$ for the
+increments and $-2.093$ for the walk (Fig.~\ref{fig:spectra}), close to
+the expected 0 and $-2$. For the actual simulated sequence the
+first-difference identity in Eq.~\eqref{eq:walk-spectrum} holds
+mode by mode to a relative tolerance of $10^{-9}$ in power.
+
+\begin{figure}[!htbp]
+\centering
+\begin{minipage}[t]{0.42\textwidth}
+\centering
+\includegraphics[width=\linewidth]{problem3_gaussian.png}
+\end{minipage}\hfill
+\begin{minipage}[t]{0.54\textwidth}
+\centering
+\includegraphics[width=\linewidth]{problem3_walk.png}
+\end{minipage}
+\caption{Left: Gaussian sample density on a logarithmic vertical scale.
+Right: the walk driven by the same sequence, ending at $-51.71$.}
+\label{fig:walk}
+\end{figure}
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=0.88\textwidth]{problem3_spectra.png}
+\caption{Periodograms, log-bin averages, low-frequency predictions, and
+fitted slopes. The DC and Nyquist modes are omitted.}
+\label{fig:spectra}
+\end{figure}
+
+\clearpage
+\section*{Code}
+
+The Python scripts use NumPy, SciPy, Numba, Matplotlib, and SciencePlots.
+\begin{itemize}
+\item \code{problem1.py}: Metropolis sampling and convergence checks.
+\code{hw2\_fit.py} contains the original Schechter model and optimizer.
+\item \code{problem2.py}: dimer placement, removal, and cooling comparisons.
+\item \code{problem3.py}: the linear congruential generator, Box--Muller
+sampling, and the two power spectra using the Homework 3 DFT calculation.
+\end{itemize}
+From the \path{w6/} folder, run \code{uv sync} followed by
+\code{uv run python problemN.py} for $N=1,2,3$. The scripts use fixed seeds
+and save figures to \path{figs/}. The numerical outputs from the report
+run are in \path{results/}.
+
+\begingroup
+\small
+\begin{thebibliography}{9}
+\setlength{\itemsep}{0pt}
+\bibitem{vehtari}
+A. Vehtari, A. Gelman, D. Simpson, B. Carpenter, and P.-C. Bürkner.
+Rank-normalization, folding, and localization. \emph{Bayesian Analysis}
+16(2), 667--718 (2021). \href{https://doi.org/10.1214/20-BA1221}{doi:10.1214/20-BA1221}.
+\bibitem{newman}
+M. E. J. Newman. \emph{Computational Physics}, Exercise 10.11 (2013).
+\href{https://websites.umich.edu/~mejn/cp/exercises.html}{Companion exercises}.
+\bibitem{lcg}
+\emph{Wikipedia}, Linear congruential generator.
+\href{https://en.wikipedia.org/wiki/Linear_congruential_generator#Parameters_in_common_use}{Numerical Recipes entry in the parameter table}.
+\end{thebibliography}
+\endgroup
+
+\end{document}

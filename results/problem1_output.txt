@@ -1,0 +1,13 @@
+Gradient descent: 343 steps; chi^2 = 2.908056 for 9 dof
+Four chains; 3,000 warmup and 20,000 retained draws per chain
+Acceptance: 0.333, 0.324, 0.319, 0.319
+parameter       HW2 fit        p16     median        p84
+log10 phi*     -2.56822   -2.63167   -2.56764   -2.50547
+log10 M*       10.97623   10.92797   10.97271   11.01538
+alpha          -1.00939   -1.06795   -1.00739   -0.94291
+
+parameter       rank R-hat    fold R-hat    max R-hat    bulk ESS    tail ESS
+log10 phi*        1.000430      1.000493     1.000493        7911       10251
+log10 M*          1.000431      1.000151     1.000431        7854       10603
+alpha             1.000857      1.000734     1.000857        7765       10681
+log posterior     1.000746      1.000167     1.000746        5907        7752

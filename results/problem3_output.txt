@@ -1,0 +1,6 @@
+LCG: a = 1664525, c = 1013904223, m = 4294967296, seed = 603
+10,000 draws: mean = -0.005171, sample SD = 0.996807
+|z| > 3: 28 draws (standard normal expectation: 27.0)
+Random walk endpoint: -51.708729
+Gaussian samples: slope -0.0873 over 8 <= k < 500 (14 log bins)
+Random walk: slope -2.0931 over 8 <= k < 500 (14 log bins)
